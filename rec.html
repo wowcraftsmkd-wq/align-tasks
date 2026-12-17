@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Align Tasks · വോയിസ്</title>
+<meta name="theme-color" content="#0057A8">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Noto Sans Malayalam",sans-serif;background:#F4F5FA;color:#1A1D2E;display:flex;align-items:center;justify-content:center;padding:18px}
+.c{background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:22px;width:100%;max-width:380px;text-align:center}
+h1{font-size:18px;margin:0 0 4px}
+p{margin:6px 0;color:#5B6070;font-size:14px;line-height:1.5}
+.big{width:120px;height:120px;border-radius:50%;border:0;margin:18px auto 10px;display:flex;align-items:center;justify-content:center;font-size:44px;cursor:pointer;background:linear-gradient(135deg,#6C4BFF,#9B7BFF);color:#fff;box-shadow:0 8px 22px rgba(108,75,255,.35)}
+.big.rec{background:#E5484D;box-shadow:0 0 0 0 rgba(229,72,77,.6);animation:p 1.4s infinite}
+@keyframes p{70%{box-shadow:0 0 0 18px rgba(229,72,77,0)}100%{box-shadow:0 0 0 0 rgba(229,72,77,0)}}
+#t{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+audio{width:100%;margin:12px 0}
+.row{display:flex;gap:10px;margin-top:8px}
+.b{flex:1;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+.ok{background:#1F9D55;color:#fff}.ghost{background:#EEF0F6;color:#1A1D2E}
+.err{color:#D93036;font-weight:600}
+.hide{display:none}
+a.dl{display:inline-block;margin-top:10px;font-weight:700;color:#0057A8}
+</style>
+</head>
+<body>
+<div class="c">
+  <h1>🎤 വോയിസ് നോട്ട്</h1>
+  <p id="m">മൈക്ക് ബട്ടൺ അമർത്തി സംസാരിക്കുക (2 മിനിറ്റ് വരെ)</p>
+  <button class="big" id="go" aria-label="Record">🎤</button>
+  <div id="t">0:00</div>
+  <div id="pv" class="hide">
+    <audio id="au" controls playsinline></audio>
+    <div class="row"><button class="b ghost" id="again">↺ വീണ്ടും</button><button class="b ok" id="send">✓ ചേർക്കുക</button></div>
+  </div>
+  <div id="dlw" class="hide"><a class="dl" id="dl" download>⬇ ഓഡിയോ ഡൗൺലോഡ് ചെയ്യുക</a></div>
+</div>
+<script>
+(function(){
+var MAX=120, LIMIT=1900000, $=function(i){return document.getElementById(i)};
+var rec=null, stream=null, chunks=[], start=0, timer=0, blob=null, url='', mime='', dur=0;
+function clock(s){s=Math.floor(s);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function msg(t,e){var m=$('m');m.textContent=t;m.className=e?'err':''}
+function release(){clearInterval(timer);timer=0;if(stream){stream.getTracks().forEach(function(x){x.stop()});stream=null}}
+function startRec(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){msg('ഈ ബ്രൗസറിൽ റെക്കോർഡ് പറ്റില്ല. ഫോണിലെ voice recorder ഉപയോഗിച്ച് ആപ്പിൽ 📁 ഫയൽ വഴി ചേർക്കുക',1);return}
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){
+    stream=s;
+    var types=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/aac','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
+    var mt='';for(var i=0;i<types.length;i++){try{if(MediaRecorder.isTypeSupported(types[i])){mt=types[i];break}}catch(e){}}
+    try{rec=new MediaRecorder(s,mt?{mimeType:mt,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000})}catch(e){rec=new MediaRecorder(s)}
+    chunks=[];
+    rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onstop=function(){
+      dur=Math.round((Date.now()-start)/1000);release();
+      mime=String(rec.mimeType||mt||'audio/mp4').split(';')[0]||'audio/mp4';rec=null;
+      $('go').className='big';$('go').textContent='🎤';
+      if(!chunks.length){msg('ഒന്നും റെക്കോർഡ് ആയില്ല, വീണ്ടും ശ്രമിക്കുക',1);return}
+      blob=new Blob(chunks,{type:mime});if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);
+      $('au').src=url;$('pv').className='';$('go').className='big hide';
+      msg('കേട്ടുനോക്കി "ചേർക്കുക" അമർത്തുക');
+    };
+    start=Date.now();rec.start(1000);
+    $('go').className='big rec';$('go').textContent='■';$('pv').className='hide';$('dlw').className='hide';
+    msg('റെക്കോർഡ് ചെയ്യുന്നു… നിർത്താൻ ■ അമർത്തുക');
+    timer=setInterval(function(){var s=(Date.now()-start)/1000;$('t').textContent=clock(s);if(s>=MAX)stopRec()},300);
+  }).catch(function(e){release();msg(/NotAllowed|Permission|Security/i.test(String(e&&(e.name||e.message)||e))?'മൈക്ക് അനുവാദം കിട്ടിയില്ല. ബ്രൗസറിൽ മൈക്ക് Allow ചെയ്ത് വീണ്ടും ശ്രമിക്കുക':'മൈക്ക് കിട്ടിയില്ല. ഫോണിലെ voice recorder ഉപയോഗിച്ച് ആപ്പിൽ 📁 ഫയൽ വഴി ചേർക്കുക',1)});
+}
+function stopRec(){clearInterval(timer);timer=0;if(rec&&rec.state!=='inactive')rec.stop()}
+$('go').onclick=function(){rec?stopRec():startRec()};
+$('again').onclick=function(){blob=null;$('pv').className='hide';$('dlw').className='hide';$('t').textContent='0:00';$('go').className='big';startRec()};
+$('send').onclick=function(){
+  if(!blob)return;
+  if(blob.size>LIMIT){msg('വോയിസ് വലുതാണ് (2 മിനിറ്റ് വരെ മതി)',1);return}
+  var op=null;try{op=window.opener}catch(e){}
+  if(!op||op.closed){
+    var ext=/mp4|aac/.test(mime)?'m4a':/ogg/.test(mime)?'ogg':'webm';
+    $('dl').href=url;$('dl').setAttribute('download','voice-'+Date.now()+'.'+ext);$('dlw').className='';
+    msg('ആപ്പിലേക്ക് നേരിട്ട് അയക്കാൻ പറ്റിയില്ല. ഡൗൺലോഡ് ചെയ്ത് ആപ്പിൽ 📁 ഫയൽ വഴി ചേർക്കുക',1);return;
+  }
+  var fr=new FileReader();
+  fr.onload=function(){
+    var d=String(fr.result).replace(/^data:[^,]*,/,'');
+    try{op.postMessage({type:'alignVoice',data:d,mime:mime,dur:dur},'*')}catch(e){msg('അയക്കാൻ പറ്റിയില്ല, 📁 ഫയൽ വഴി ചേർക്കുക',1);return}
+    msg('ചേർത്തു ✓ ആപ്പിൽ Save അമർത്തുക');$('send').disabled=true;
+    setTimeout(function(){try{window.close()}catch(e){}},900);
+  };
+  fr.readAsDataURL(blob);
+};
+window.addEventListener('pagehide',release);
+})();
+</script>
+</body>
+</html>
